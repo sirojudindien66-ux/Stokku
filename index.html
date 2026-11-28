@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827"><title>StokKu — Stok & Penjualan</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#f4f6fa;--panel:#fff;--ink:#172033;--muted:#778198;--line:#e8ecf3;--blue:#4568f5;--green:#159b72;--red:#df5c66;--amber:#d99526;--shadow:0 8px 28px rgba(22,34,60,.07)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}button,input,select{font:inherit}button{cursor:pointer;border:0}.hidden{display:none!important}
+.auth-wrap{min-height:100dvh;display:grid;place-items:center;padding:22px;background:linear-gradient(145deg,#111c31,#253d71)}.auth-card{background:#fff;width:min(440px,100%);padding:26px;border-radius:22px;box-shadow:0 24px 70px #0004}
+.brand{display:flex;align-items:center;gap:12px;font-weight:800;font-size:21px}.brand-icon{width:44px;height:44px;border-radius:14px;background:#e9edff;color:var(--blue);display:grid;place-items:center;font-size:23px}
+.muted{color:var(--muted)}h1{font-size:24px;margin:20px 0 5px}h2{font-size:18px;margin:0 0 14px}.field{display:grid;gap:6px;margin:12px 0}.field label{font-size:13px;font-weight:650;color:#566078}.field input,.field select,.search{width:100%;padding:12px;border:1px solid var(--line);border-radius:11px;background:#fff;outline:none}
+.btn{padding:11px 15px;border-radius:11px;background:var(--blue);color:#fff;font-weight:700}.btn.full{width:100%;margin-top:8px}.btn.light{background:#eef1ff;color:var(--blue)}.btn.gray{background:#f0f2f6;color:#4d5870}.btn.danger{background:#fff0f1;color:var(--red)}
+.app{max-width:1180px;margin:auto;padding:18px 20px 48px}.topbar,.panel-head{display:flex;justify-content:space-between;align-items:center;gap:12px}.topbar{margin-bottom:18px}.hero{background:linear-gradient(115deg,#1c2c4b,#405fe2);color:#fff;padding:22px;border-radius:18px;margin-bottom:16px}.hero h1{margin:0 0 5px}.hero p{margin:0;color:#dce4ff;font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:15px 0 20px}.stat,.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:var(--shadow)}.stat .label{font-size:12px;color:var(--muted)}.stat .num{font-size:25px;font-weight:800;margin-top:5px}.green{color:var(--green)}.red{color:var(--red)}.blue{color:var(--blue)}
+.tabs{display:flex;gap:8px;overflow:auto;padding:4px 0 13px}.tab{white-space:nowrap;background:#e9edf5;color:#59647a;padding:10px 14px;border-radius:10px;font-weight:650}.tab.active{background:#e8edff;color:var(--blue)}
+.panel{margin-bottom:15px}.panel-head{margin-bottom:12px}.toolbar{display:flex;gap:8px;flex-wrap:wrap}.toolbar .search{max-width:240px}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:600px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid var(--line);font-size:13px}th{color:var(--muted);background:#fafbfe}.pill{display:inline-block;padding:4px 8px;border-radius:20px;font-size:11px;font-weight:700;background:#e7f7f1;color:var(--green)}.empty{text-align:center;color:var(--muted);padding:25px}
+.form-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:0 14px}.wide{grid-column:1/-1}.notice{padding:11px 13px;border-radius:10px;background:#fff6e8;color:#94631b;font-size:12px;margin:10px 0}.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#18243b;color:white;padding:11px 16px;border-radius:12px;z-index:10}.footer{text-align:center;color:#98a0b0;font-size:11px;padding:12px}
+@media(max-width:760px){.app{padding:13px}.topbar{align-items:flex-start}.stats{grid-template-columns:repeat(2,1fr);gap:8px}.stat{padding:13px}.stat .num{font-size:21px}.panel{padding:13px}.panel-head{align-items:flex-start;flex-direction:column}.toolbar{width:100%}.toolbar .search{max-width:none;flex:1}.form-grid{grid-template-columns:1fr}.wide{grid-column:auto}}
+</style></head>
+<body>
+<section id="authView" class="auth-wrap"><div class="auth-card">
+<div class="brand"><div class="brand-icon">▦</div><div>StokKu<div class="muted" style="font-size:11px;font-weight:500">Stok, penjualan & laporan Excel</div></div></div>
+<h1 id="authTitle">Selamat datang</h1><div class="muted" id="authSubtitle">Masuk untuk mengelola stok Anda.</div>
+<form id="authForm"><div class="field"><label>Email</label><input id="email" type="email" required autocomplete="email"></div><div class="field"><label>Password</label><input id="password" type="password" minlength="6" required autocomplete="current-password"></div><button class="btn full" id="authSubmit">Masuk</button></form>
+<button class="btn light full" id="toggleAuth">Belum punya akun? Daftar</button></div></section>
+<main id="appView" class="app hidden">
+<header class="topbar"><div class="brand"><div class="brand-icon">▦</div><div>StokKu<div class="muted" style="font-size:11px;font-weight:500">Rekap stok & penjualan</div></div></div><div><span class="muted" id="userEmail" style="font-size:12px"></span> <button class="btn gray" id="logoutBtn">Keluar</button></div></header>
+<section class="hero"><h1>Dashboard Inventaris</h1><p>Kelola stok cincin, catat penjualan, hitung keuntungan, dan unduh laporan Excel.</p></section>
+<section class="stats">
+<div class="stat"><div class="label">Sisa stok</div><div class="num blue" id="totalStock">0</div></div>
+<div class="stat"><div class="label">Omzet penjualan</div><div class="num" id="totalRevenue">Rp0</div></div>
+<div class="stat"><div class="label">Keuntungan kotor</div><div class="num green" id="totalProfit">Rp0</div></div>
+<div class="stat"><div class="label">Unit terjual</div><div class="num" id="totalSold">0</div></div>
+</section>
+<nav class="tabs">
+<button class="tab active" data-tab="overview">Ringkasan</button><button class="tab" data-tab="products">Daftar Barang</button><button class="tab" data-tab="movement">Stok Masuk/Keluar</button><button class="tab" data-tab="sales">Penjualan</button><button class="tab" data-tab="history">Riwayat Stok</button><button class="tab" data-tab="reports">Laporan Excel</button><button class="tab" data-tab="settings">Pengaturan Harga</button>
+</nav>
+<section id="overviewTab">
+<div class="panel"><h2>Ringkasan penjualan</h2><div id="summaryText" class="muted">Belum ada penjualan.</div></div>
+<div class="panel"><h2>Aktivitas stok terbaru</h2><div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Barang</th><th>Jenis</th><th>Jumlah</th><th>Catatan</th></tr></thead><tbody id="recentRows"></tbody></table></div></div>
+</section>
+<section id="productsTab" class="hidden"><div class="panel"><div class="panel-head"><h2>Daftar barang</h2><button class="btn" id="addProductBtn">+ Tambah barang</button></div><div class="table-wrap"><table><thead><tr><th>Nama barang</th><th>Stok</th><th>Batas minimum</th></tr></thead><tbody id="productRows"></tbody></table></div></div></section>
+<section id="movementTab" class="hidden"><div class="panel"><h2>Catat stok masuk / keluar</h2><form id="movementForm"><div class="form-grid">
+<div class="field"><label>Nama barang</label><select id="moveProduct" required></select></div><div class="field"><label>Jenis transaksi</label><select id="moveType"><option value="in">Barang masuk</option><option value="out">Barang keluar (non-penjualan)</option></select></div>
+<div class="field"><label>Jumlah</label><input id="moveQty" type="number" min="1" step="1" required></div><div class="field"><label>Tanggal</label><input id="moveDate" type="date" required></div><div class="field wide"><label>Catatan</label><input id="moveNote" placeholder="Opsional"></div></div><button class="btn">Simpan transaksi stok</button></form></div></section>
+<section id="salesTab" class="hidden"><div class="panel"><h2>Catat penjualan</h2><div class="notice">Harga berlaku untuk semua barang. Modal dan harga jual dapat diubah di menu Pengaturan Harga. Penjualan akan mengurangi stok.</div>
+<form id="saleForm"><div class="form-grid"><div class="field"><label>Barang</label><select id="saleProduct" required></select></div><div class="field"><label>Jumlah terjual</label><input id="saleQty" type="number" min="1" step="1" required></div><div class="field"><label>Tanggal penjualan</label><input id="saleDate" type="date" required></div><div class="field"><label>Catatan</label><input id="saleNote" placeholder="Opsional"></div></div>
+<div id="salePriceInfo" class="muted">Modal Rp15.000 • Jual Rp20.000 • Untung Rp5.000/unit</div><p><button class="btn">Simpan penjualan</button></p></form></div>
+<div class="panel"><h2>Riwayat penjualan</h2><div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Barang</th><th>Qty</th><th>Omzet</th><th>Modal</th><th>Untung</th><th>Catatan</th></tr></thead><tbody id="salesRows"></tbody></table></div></div></section>
+<section id="historyTab" class="hidden"><div class="panel"><h2>Riwayat stok masuk/keluar</h2><div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Barang</th><th>Jenis</th><th>Jumlah</th><th>Catatan</th></tr></thead><tbody id="historyRows"></tbody></table></div></div></section>
+<section id="reportsTab" class="hidden"><div class="panel"><h2>Unduh laporan Excel</h2><p class="muted">File Excel berisi lembar Daftar Stok, Riwayat Stok, Penjualan, Ringkasan Harian, dan Ringkasan Bulanan.</p><button class="btn" id="exportBtn">Unduh laporan Excel (.xlsx)</button><div id="exportStatus" class="muted" style="margin-top:10px"></div></div></section>
+<section id="settingsTab" class="hidden"><div class="panel"><h2>Pengaturan harga</h2><p class="muted">Harga ini menjadi harga standar untuk seluruh barang dan disimpan di akun Anda.</p><form id="settingsForm"><div class="form-grid"><div class="field"><label>Harga modal per unit (Rp)</label><input id="costPrice" type="number" min="0" step="1" required></div><div class="field"><label>Harga jual per unit (Rp)</label><input id="sellPrice" type="number" min="0" step="1" required></div></div><p id="profitPreview" class="green"></p><button class="btn">Simpan pengaturan harga</button></form></div></section>
+<div class="footer">StokKu • Simpan data secara aman di akun Anda</div></main>
+<div id="modal" class="auth-wrap hidden" style="position:fixed;inset:0;background:#10182799;z-index:5"><div class="auth-card"><div class="panel-head"><h2>Tambah barang</h2><button class="btn gray" id="closeModal">Tutup</button></div><form id="productForm"><div class="field"><label>Nama barang</label><input id="productName" required></div><div class="field"><label>Batas minimum stok</label><input id="productMin" type="number" min="0" value="3" required></div><div class="field"><label>Stok awal</label><input id="productInitial" type="number" min="0" value="0" required></div><button class="btn full">Simpan barang</button></form></div></div>
+<div id="toast" class="toast hidden"></div>
+<script>
+const SUPABASE_URL='https://nkdwnqpbzixnnarqvcjj.supabase.co';
+const SUPABASE_ANON_KEY='sb_publishable_aMgZHvRwLYnjapbsufQW3w_LJ3KJ2it';
+const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+let session=null,products=[],movements=[],sales=[],settings={cost_price:15000,sell_price:20000},isSignup=false;
+const $=id=>document.getElementById(id),today=()=>new Date().toLocaleDateString('en-CA');
+const rupiah=n=>'Rp'+Number(n||0).toLocaleString('id-ID');
+function toast(s){$('toast').textContent=s;$('toast').classList.remove('hidden');setTimeout(()=>$('toast').classList.add('hidden'),3000)}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function dateFmt(s){return s?new Date(s+'T00:00:00').toLocaleDateString('id-ID'):'-'}
+function nameOf(id){return products.find(p=>p.id===id)?.name||'Barang dihapus'}
+function stockOf(id){return movements.filter(m=>m.product_id===id).reduce((n,m)=>n+(m.type==='in'?Number(m.quantity):-Number(m.quantity)),0)}
+function setTab(t){['overview','products','movement','sales','history','reports','settings'].forEach(x=>$(x+'Tab').classList.toggle('hidden',x!==t));document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===t))}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+$('toggleAuth').onclick=()=>{isSignup=!isSignup;$('authTitle').textContent=isSignup?'Buat akun StokKu':'Selamat datang';$('authSubmit').textContent=isSignup?'Daftar':'Masuk';$('toggleAuth').textContent=isSignup?'Sudah punya akun? Masuk':'Belum punya akun? Daftar'};
+$('authForm').onsubmit=async e=>{e.preventDefault();$('authSubmit').disabled=true;try{const r=isSignup?await sb.auth.signUp({email:$('email').value.trim(),password:$('password').value}):await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(r.error)throw r.error;if(isSignup&&!r.data.session)toast('Pendaftaran berhasil. Periksa email untuk verifikasi.');else{session=r.data.session;showApp()}}catch(x){toast(x.message)}finally{$('authSubmit').disabled=false}};
+$('logoutBtn').onclick=async()=>{await sb.auth.signOut();session=null;$('appView').classList.add('hidden');$('authView').classList.remove('hidden')};
+function showApp(){$('authView').classList.add('hidden');$('appView').classList.remove('hidden');$('userEmail').textContent=session?.user?.email||'';loadData()}
+async function loadData(){if(!session)return;try{
+ const [p,m,s,st]=await Promise.all([
+ sb.from('products').select('*').order('name'),
+ sb.from('stock_movements').select('*').order('movement_date',{ascending:false}).order('created_at',{ascending:false}),
+ sb.from('sales').select('*').order('sale_date',{ascending:false}).order('created_at',{ascending:false}),
+ sb.from('user_settings').select('*').maybeSingle()
+ ]);
+ for(const r of [p,m,s,st])if(r.error)throw r.error;
+ products=p.data||[];movements=m.data||[];sales=s.data||[];
+ if(st.data)settings=st.data;
+ $('costPrice').value=settings.cost_price;$('sellPrice').value=settings.sell_price;
+ render();
+ }catch(e){toast('Gagal memuat data: '+e.message+' Pastikan SQL pembaruan sudah dijalankan di Supabase.')}
+}
+function render(){
+ const total=products.reduce((n,p)=>n+stockOf(p.id),0),qty=sales.reduce((n,s)=>n+Number(s.quantity),0),rev=sales.reduce((n,s)=>n+Number(s.quantity)*Number(s.unit_price),0),profit=sales.reduce((n,s)=>n+Number(s.quantity)*(Number(s.unit_price)-Number(s.unit_cost)),0);
+ $('totalStock').textContent=total.toLocaleString('id-ID');$('totalRevenue').textContent=rupiah(rev);$('totalProfit').textContent=rupiah(profit);$('totalSold').textContent=qty.toLocaleString('id-ID');
+ $('summaryText').textContent=`${qty} unit terjual • Omzet ${rupiah(rev)} • Keuntungan kotor ${rupiah(profit)}.`;
+ $('recentRows').innerHTML=movements.slice(0,8).map(m=>`<tr><td>${dateFmt(m.movement_date)}</td><td>${esc(nameOf(m.product_id))}</td><td>${m.type==='in'?'Masuk':'Keluar'}</td><td>${m.quantity}</td><td>${esc(m.note||'-')}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">Belum ada transaksi.</td></tr>';
+ $('productRows').innerHTML=products.map(p=>`<tr><td>${esc(p.name)}</td><td>${stockOf(p.id)}</td><td>${p.min_stock}</td></tr>`).join('')||'<tr><td colspan="3" class="empty">Belum ada barang.</td></tr>';
+ const opts='<option value="">Pilih barang</option>'+products.map(p=>`<option value="${p.id}">${esc(p.name)} (stok: ${stockOf(p.id)})</option>`).join('');
+ $('moveProduct').innerHTML=opts;$('saleProduct').innerHTML=opts;
+ $('historyRows').innerHTML=movements.map(m=>`<tr><td>${dateFmt(m.movement_date)}</td><td>${esc(nameOf(m.product_id))}</td><td>${m.type==='in'?'Masuk':'Keluar'}</td><td>${m.quantity}</td><td>${esc(m.note||'-')}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">Belum ada transaksi.</td></tr>';
+ $('salesRows').innerHTML=sales.map(s=>`<tr><td>${dateFmt(s.sale_date)}</td><td>${esc(nameOf(s.product_id))}</td><td>${s.quantity}</td><td>${rupiah(s.quantity*s.unit_price)}</td><td>${rupiah(s.quantity*s.unit_cost)}</td><td class="green">${rupiah(s.quantity*(s.unit_price-s.unit_cost))}</td><td>${esc(s.note||'-')}</td></tr>`).join('')||'<tr><td colspan="7" class="empty">Belum ada penjualan.</td></tr>';
+ $('salePriceInfo').textContent=`Modal ${rupiah(settings.cost_price)} • Jual ${rupiah(settings.sell_price)} • Untung ${rupiah(settings.sell_price-settings.cost_price)} per unit`;
+ $('profitPreview').textContent='Keuntungan per unit saat ini: '+rupiah(Number($('sellPrice').value||0)-Number($('costPrice').value||0));
+}
+$('addProductBtn').onclick=()=>{$('modal').classList.remove('hidden');$('productForm').reset()};
+$('closeModal').onclick=()=>$('modal').classList.add('hidden');
+$('productForm').onsubmit=async e=>{e.preventDefault();try{const r=await sb.from('products').insert({name:$('productName').value.trim(),min_stock:Number($('productMin').value)}).select().single();if(r.error)throw r.error;const q=Number($('productInitial').value);if(q>0){const x=await sb.from('stock_movements').insert({product_id:r.data.id,type:'in',quantity:q,movement_date:today(),note:'Stok awal'});if(x.error)throw x.error}$('modal').classList.add('hidden');toast('Barang tersimpan');loadData()}catch(x){toast(x.message)}};
+$('movementForm').onsubmit=async e=>{e.preventDefault();const id=$('moveProduct').value,type=$('moveType').value,quantity=Number($('moveQty').value);if(type==='out'&&quantity>stockOf(id)){toast('Stok tidak mencukupi');return}try{const r=await sb.from('stock_movements').insert({product_id:id,type,quantity,movement_date:$('moveDate').value,note:$('moveNote').value.trim()});if(r.error)throw r.error;$('movementForm').reset();$('moveDate').value=today();toast('Transaksi stok tersimpan');loadData()}catch(x){toast(x.message)}};
+$('saleForm').onsubmit=async e=>{e.preventDefault();const id=$('saleProduct').value,quantity=Number($('saleQty').value);if(quantity<1||quantity>stockOf(id)){toast('Jumlah tidak valid atau stok tidak mencukupi');return}try{
+ const sale={product_id:id,quantity,unit_cost:Number(settings.cost_price),unit_price:Number(settings.sell_price),sale_date:$('saleDate').value,note:$('saleNote').value.trim()};
+ const r=await sb.from('sales').insert(sale).select('id').single();if(r.error)throw r.error;
+ const m=await sb.from('stock_movements').insert({product_id:id,type:'out',quantity,movement_date:sale.sale_date,note:'Penjualan'+(sale.note?' - '+sale.note:'')});
+ if(m.error){await sb.from('sales').delete().eq('id',r.data.id);throw m.error}
+ $('saleForm').reset();$('saleDate').value=today();toast('Penjualan tersimpan dan stok berkurang');loadData();
+ }catch(x){toast('Penjualan gagal: '+x.message)}};
+$('settingsForm').onsubmit=async e=>{e.preventDefault();const cost_price=Number($('costPrice').value),sell_price=Number($('sellPrice').value);if(cost_price<0||sell_price<0){toast('Harga tidak boleh negatif');return}try{const r=await sb.from('user_settings').upsert({user_id:session.user.id,cost_price,sell_price},{onConflict:'user_id'});if(r.error)throw r.error;settings={...settings,cost_price,sell_price};toast('Pengaturan harga disimpan');render()}catch(x){toast(x.message)}};
+$('costPrice').oninput=$('sellPrice').oninput=()=>{$('profitPreview').textContent='Keuntungan per unit: '+rupiah(Number($('sellPrice').value||0)-Number($('costPrice').value||0))};
+function exportExcel(){if(!window.XLSX){toast('Pustaka Excel belum termuat. Periksa koneksi internet.');return}
+ const wb=XLSX.utils.book_new();
+ const stockRows=[['Nama Barang','Stok Saat Ini','Batas Minimum'],...products.map(p=>[p.name,stockOf(p.id),p.min_stock])];
+ const moveRows=[['Tanggal','Barang','Jenis','Jumlah','Catatan'],...movements.map(m=>[m.movement_date,nameOf(m.product_id),m.type==='in'?'Masuk':'Keluar',m.quantity,m.note||''])];
+ const saleRows=[['Tanggal','Barang','Jumlah','Harga Modal/Unit','Harga Jual/Unit','Omzet','Modal Total','Keuntungan','Catatan'],...sales.map(s=>[s.sale_date,nameOf(s.product_id),s.quantity,s.unit_cost,s.unit_price,s.quantity*s.unit_price,s.quantity*s.unit_cost,s.quantity*(s.unit_price-s.unit_cost),s.note||''])];
+ const daily={},monthly={};sales.forEach(s=>{const q=Number(s.quantity),rev=q*Number(s.unit_price),pr=q*(Number(s.unit_price)-Number(s.unit_cost));daily[s.sale_date]??={qty:0,rev:0,profit:0};daily[s.sale_date].qty+=q;daily[s.sale_date].rev+=rev;daily[s.sale_date].profit+=pr;const mo=String(s.sale_date).slice(0,7);monthly[mo]??={qty:0,rev:0,profit:0};monthly[mo].qty+=q;monthly[mo].rev+=rev;monthly[mo].profit+=pr});
+ const dailyRows=[['Tanggal','Unit Terjual','Omzet','Keuntungan'],...Object.entries(daily).sort().map(([d,v])=>[d,v.qty,v.rev,v.profit])];
+ const monthlyRows=[['Bulan','Unit Terjual','Omzet','Keuntungan'],...Object.entries(monthly).sort().map(([d,v])=>[d,v.qty,v.rev,v.profit])];
+ [[stockRows,'Daftar Stok'],[moveRows,'Riwayat Stok'],[saleRows,'Penjualan'],[dailyRows,'Ringkasan Harian'],[monthlyRows,'Ringkasan Bulanan']].forEach(([rows,name])=>XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),name));
+ XLSX.writeFile(wb,'Laporan-StokKu-'+today()+'.xlsx');$('exportStatus').textContent='Laporan Excel berhasil dibuat pada perangkat Anda.';
+}
+$('exportBtn').onclick=exportExcel;
+$('moveDate').value=today();$('saleDate').value=today();
+sb.auth.getSession().then(({data})=>{session=data.session;if(session)showApp()});
+sb.auth.onAuthStateChange((_event,s)=>{session=s;if(s)showApp()});
+</script></body></html>
